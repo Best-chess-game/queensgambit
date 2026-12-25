@@ -25,6 +25,10 @@ export const CHARACTERS = [
   { id: "frog", name: "Frog" },
   { id: "panda", name: "Panda" },
   { id: "robot", name: "Robot" },
+  { id: "lion", name: "Lion" },
+  { id: "panther", name: "Black Panther" },
+  { id: "elephant", name: "Elephant" },
+  { id: "levy", name: "Levy" },
 ] as const;
 
 export type Settings = {
