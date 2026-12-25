@@ -1,15 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Board } from "@/components/chess/Board";
 import { Character, type Mood } from "@/components/chess/Character";
 import { MenuBackdrop } from "@/components/chess/Backdrop";
 import { useSettings } from "@/lib/chess-settings";
 import { isHanging, material, pickBotMove, VALUE } from "@/lib/chess-ai";
-import { analyzeMoves, classifySingleMove, type AnalyzedMove } from "@/lib/chess-analysis";
+import {
+  analyzeMoves,
+  classifySingleMove,
+  type AnalyzedMove,
+  type GameAnalysis,
+} from "@/lib/chess-analysis";
 import { makeT } from "@/lib/i18n";
 import { playSfx, sfxFor } from "@/lib/sound";
 import {
+  AnalysisErrorBoundary,
   CommentBox,
   GameAnalysisPanel,
   LiveMoveList,
@@ -230,11 +236,13 @@ function Game({ mode, onExit }: { mode: Exclude<Mode, "menu">; onExit: () => voi
     setLast({ from, to });
     setCaptureSq(m.captured ? to : null);
     setMoveSans((prev) => [...prev, m.san]);
-    const classified = classifySingleMove(fenBefore, m.san, ply, prevCplRef.current);
-    if (classified) {
-      prevCplRef.current = classified.cpl;
-      setLiveMoves((prev) => [...prev, classified]);
-    }
+    setTimeout(() => {
+      const classified = classifySingleMove(fenBefore, m.san, ply, prevCplRef.current);
+      if (classified) {
+        prevCplRef.current = classified.cpl;
+        setLiveMoves((prev) => [...prev, classified]);
+      }
+    }, 0);
     const mat = material(game);
     const diff = mover === "w" ? mat.w - mat.b : mat.b - mat.w;
 
@@ -311,7 +319,15 @@ function Game({ mode, onExit }: { mode: Exclude<Mode, "menu">; onExit: () => voi
       ? t("Draw!")
       : `${nameOf(game.turn())} ${t("to move")}`;
   const mat = material(game);
-  const analysis = useMemo(() => (over ? analyzeMoves(moveSans) : null), [over, moveSans]);
+  const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
+  useEffect(() => {
+    if (!over) {
+      setAnalysis(null);
+      return;
+    }
+    const id = setTimeout(() => setAnalysis(analyzeMoves(moveSans)), 50);
+    return () => clearTimeout(id);
+  }, [over, moveSans]);
 
   const Panel = ({ side }: { side: "w" | "b" }) => {
     const d = sides[side];
@@ -380,14 +396,25 @@ function Game({ mode, onExit }: { mode: Exclude<Mode, "menu">; onExit: () => voi
       <div className="w-full max-w-[600px]">
         <Panel side="w" />
       </div>
-      {!over && <LiveMoveList t={t} moves={liveMoves} />}
+      {!over && (
+        <AnalysisErrorBoundary>
+          <LiveMoveList t={t} moves={liveMoves} />
+        </AnalysisErrorBoundary>
+      )}
+      {over && !analysis && moveSans.length > 0 && (
+        <div className="w-full max-w-[600px] rounded-2xl border-2 border-border bg-card p-4 text-center font-display font-bold text-muted-foreground animate-pulse">
+          📊 {t("Analyzing game…")}
+        </div>
+      )}
       {analysis && analysis.moves.length > 0 && (
-        <GameAnalysisPanel
-          t={t}
-          analysis={analysis}
-          whiteName={nameOf("w")}
-          blackName={nameOf("b")}
-        />
+        <AnalysisErrorBoundary>
+          <GameAnalysisPanel
+            t={t}
+            analysis={analysis}
+            whiteName={nameOf("w")}
+            blackName={nameOf("b")}
+          />
+        </AnalysisErrorBoundary>
       )}
       {game.isCheckmate() &&
         (() => {

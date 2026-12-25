@@ -84,6 +84,7 @@ const de: Record<string, string> = {
   "Rematch!": "Revanche!",
   "Game analysis": "Partieanalyse",
   Moves: "Züge",
+  "Analyzing game…": "Partie wird analysiert…",
   accuracy: "Genauigkeit",
   "No moves": "Keine Züge",
   Best: "Bester Zug",
