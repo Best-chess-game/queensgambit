@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Component, useState, type ReactNode } from "react";
 import { Character } from "./Character";
 import { hasSwearing } from "@/lib/profanity";
 import {
@@ -355,4 +355,16 @@ export function LiveMoveList({ t, moves }: { t: T; moves: AnalyzedMove[] }) {
       </div>
     </div>
   );
+}
+
+export class AnalysisErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  override componentDidCatch() {}
+  override render() {
+    if (this.state.failed) return null;
+    return this.props.children;
+  }
 }

@@ -15,6 +15,7 @@ import {
 import { makeT } from "@/lib/i18n";
 import { playSfx, sfxFor } from "@/lib/sound";
 import {
+  AnalysisErrorBoundary,
   CommentBox,
   GameAnalysisPanel,
   LiveMoveList,
@@ -395,19 +396,25 @@ function Game({ mode, onExit }: { mode: Exclude<Mode, "menu">; onExit: () => voi
       <div className="w-full max-w-[600px]">
         <Panel side="w" />
       </div>
-      {!over && <LiveMoveList t={t} moves={liveMoves} />}
+      {!over && (
+        <AnalysisErrorBoundary>
+          <LiveMoveList t={t} moves={liveMoves} />
+        </AnalysisErrorBoundary>
+      )}
       {over && !analysis && moveSans.length > 0 && (
         <div className="w-full max-w-[600px] rounded-2xl border-2 border-border bg-card p-4 text-center font-display font-bold text-muted-foreground animate-pulse">
           📊 {t("Analyzing game…")}
         </div>
       )}
       {analysis && analysis.moves.length > 0 && (
-        <GameAnalysisPanel
-          t={t}
-          analysis={analysis}
-          whiteName={nameOf("w")}
-          blackName={nameOf("b")}
-        />
+        <AnalysisErrorBoundary>
+          <GameAnalysisPanel
+            t={t}
+            analysis={analysis}
+            whiteName={nameOf("w")}
+            blackName={nameOf("b")}
+          />
+        </AnalysisErrorBoundary>
       )}
       {game.isCheckmate() &&
         (() => {

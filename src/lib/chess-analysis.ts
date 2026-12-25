@@ -242,53 +242,22 @@ export function classifySingleMove(
   ply: number,
   prevCpl: number,
 ): AnalyzedMove | null {
-  const g = new Chess(fenBefore);
-  let moved: Move;
   try {
-    moved = g.move(san);
-  } catch {
-    return null;
-  }
-  g.undo();
-  const legal = g.moves({ verbose: true }) as Move[];
-  const found = legal.find(
-    (x) => x.from === moved.from && x.to === moved.to && x.promotion === moved.promotion,
-  );
-  if (!found) return null;
-  const result = classify(g, found, ply, prevCpl);
-  return {
-    san: found.san,
-    from: found.from,
-    to: found.to,
-    color: found.color,
-    classification: result.classification,
-    evalBefore: result.evalBefore,
-    evalAfter: result.evalAfter,
-    bestSan: result.bestSan,
-    cpl: result.cpl,
-  };
-}
-
-export function analyzeMoves(sans: string[]): GameAnalysis {
-  const replay = new Chess();
-  const analyzed: AnalyzedMove[] = [];
-  let prevCpl = 0;
-
-  for (let i = 0; i < sans.length; i++) {
+    const g = new Chess(fenBefore);
     let moved: Move;
     try {
-      moved = replay.move(sans[i]!);
+      moved = g.move(san);
     } catch {
-      break;
+      return null;
     }
-    replay.undo();
-    const legal = replay.moves({ verbose: true }) as Move[];
+    g.undo();
+    const legal = g.moves({ verbose: true }) as Move[];
     const found = legal.find(
       (x) => x.from === moved.from && x.to === moved.to && x.promotion === moved.promotion,
     );
-    if (!found) break;
-    const result = classify(replay, found, i, prevCpl);
-    analyzed.push({
+    if (!found) return null;
+    const result = classify(g, found, ply, prevCpl);
+    return {
       san: found.san,
       from: found.from,
       to: found.to,
@@ -298,16 +267,68 @@ export function analyzeMoves(sans: string[]): GameAnalysis {
       evalAfter: result.evalAfter,
       bestSan: result.bestSan,
       cpl: result.cpl,
-    });
-    prevCpl = result.cpl;
-    replay.move(found);
+    };
+  } catch {
+    return null;
   }
+}
 
-  return {
-    moves: analyzed,
-    white: summarize(analyzed, "w"),
-    black: summarize(analyzed, "b"),
-  };
+export function analyzeMoves(sans: string[]): GameAnalysis {
+  try {
+    const replay = new Chess();
+    const analyzed: AnalyzedMove[] = [];
+    let prevCpl = 0;
+
+    for (let i = 0; i < sans.length; i++) {
+      let moved: Move;
+      try {
+        moved = replay.move(sans[i]!);
+      } catch {
+        break;
+      }
+      replay.undo();
+      const legal = replay.moves({ verbose: true }) as Move[];
+      const found = legal.find(
+        (x) => x.from === moved.from && x.to === moved.to && x.promotion === moved.promotion,
+      );
+      if (!found) break;
+      const result = classify(replay, found, i, prevCpl);
+      analyzed.push({
+        san: found.san,
+        from: found.from,
+        to: found.to,
+        color: found.color,
+        classification: result.classification,
+        evalBefore: result.evalBefore,
+        evalAfter: result.evalAfter,
+        bestSan: result.bestSan,
+        cpl: result.cpl,
+      });
+      prevCpl = result.cpl;
+      replay.move(found);
+    }
+
+    return {
+      moves: analyzed,
+      white: summarize(analyzed, "w"),
+      black: summarize(analyzed, "b"),
+    };
+  } catch {
+    const empty = {
+      brilliant: 0,
+      great: 0,
+      best: 0,
+      good: 0,
+      book: 0,
+      inaccuracy: 0,
+      mistake: 0,
+      blunder: 0,
+      miss: 0,
+      forced: 0,
+      accuracy: 100,
+    };
+    return { moves: [], white: { ...empty }, black: { ...empty } };
+  }
 }
 
 function summarize(moves: AnalyzedMove[], color: "w" | "b"): PlayerSummary {
