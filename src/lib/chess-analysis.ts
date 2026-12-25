@@ -45,54 +45,53 @@ export type GameAnalysis = {
   black: PlayerSummary;
 };
 
-const CENTER = (sq: string) => {
-  const f = sq.charCodeAt(0) - 97;
-  const r = +sq[1]! - 1;
-  return 3.5 - Math.max(Math.abs(3.5 - f), Math.abs(3.5 - r));
-};
+function evalStatic(g: Chess, me: "w" | "b"): number {
+  let s = 0;
+  const board = g.board();
+  for (let r = 0; r < 8; r++) {
+    const row = board[r]!;
+    for (let f = 0; f < 8; f++) {
+      const c = row[f];
+      if (!c) continue;
+      const sign = c.color === me ? 1 : -1;
+      const center = 3.5 - Math.max(Math.abs(3.5 - f), Math.abs(3.5 - (7 - r)));
+      let v = (VALUE[c.type] ?? 0) * 100;
+      if (c.type === "p") {
+        const adv = c.color === "w" ? 7 - r : r;
+        v += adv * 8 + center * 4;
+      } else if (c.type === "n") v += center * 12;
+      else if (c.type === "b") v += center * 8;
+      else if (c.type === "r") v += (c.color === "w" ? 7 - r : r) * 3;
+      else if (c.type === "q") v += center * 3;
+      else if (c.type === "k") v -= center * 6;
+      s += sign * v;
+    }
+  }
+  return s;
+}
 
-const ADVANCE = (sq: string, color: "w" | "b") => {
-  const r = +sq[1]! - 1;
-  return color === "w" ? r : 7 - r;
-};
-
-function evalFor(g: Chess, me: "w" | "b"): number {
+function evalFull(g: Chess, me: "w" | "b"): number {
   if (g.isCheckmate()) return g.turn() === me ? -100000 : 100000;
   if (g.isDraw()) return 0;
-  let s = 0;
-  let mobilityMe = 0;
-  let mobilityThem = 0;
-  const turn = g.turn();
-  g.board().forEach((row) =>
-    row.forEach((c) => {
-      if (!c) return;
-      const sign = c.color === me ? 1 : -1;
-      let v = (VALUE[c.type] ?? 0) * 100;
-      if (c.type === "p") v += ADVANCE(c.square, c.color) * 8 + CENTER(c.square) * 4;
-      else if (c.type === "n") v += CENTER(c.square) * 12;
-      else if (c.type === "b") v += CENTER(c.square) * 8;
-      else if (c.type === "r") v += ADVANCE(c.square, c.color) * 3;
-      else if (c.type === "q") v += CENTER(c.square) * 3;
-      else if (c.type === "k") v -= CENTER(c.square) * 6;
-      s += sign * v;
-    }),
-  );
-  const moves = g.moves().length;
-  if (turn === me) mobilityMe = moves;
-  else mobilityThem = moves;
-  s += (mobilityMe - mobilityThem) * 2;
-  if (g.inCheck()) s += turn === me ? -20 : 20;
+  let s = evalStatic(g, me);
+  if (g.inCheck()) s += g.turn() === me ? -20 : 20;
   return Math.round(s);
 }
 
 function ab(g: Chess, depth: number, a: number, b: number, me: "w" | "b"): number {
-  if (depth === 0 || g.isGameOver()) return evalFor(g, me);
-  const moves = g
-    .moves({ verbose: true })
-    .sort(
-      (x, y) =>
-        (y.captured ? (VALUE[y.captured] ?? 0) : 0) - (x.captured ? (VALUE[x.captured] ?? 0) : 0),
-    );
+  if (depth === 0) {
+    if (g.inCheck() && g.moves().length === 0) return g.turn() === me ? -100000 : 100000;
+    return evalStatic(g, me);
+  }
+  const moves = g.moves({ verbose: true });
+  if (moves.length === 0) {
+    if (g.inCheck()) return g.turn() === me ? -100000 : 100000;
+    return 0;
+  }
+  moves.sort(
+    (x, y) =>
+      (y.captured ? (VALUE[y.captured] ?? 0) : 0) - (x.captured ? (VALUE[x.captured] ?? 0) : 0),
+  );
   const max = g.turn() === me;
   let best = max ? -Infinity : Infinity;
   for (const m of moves) {
@@ -175,7 +174,7 @@ function classify(
   cpl: number;
 } {
   const me = move.color;
-  const evalBefore = evalFor(g, me);
+  const evalBefore = evalFull(g, me);
   const legalMoves = g.moves({ verbose: true });
 
   if (legalMoves.length === 1) {

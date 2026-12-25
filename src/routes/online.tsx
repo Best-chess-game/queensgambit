@@ -23,7 +23,12 @@ import {
   NameGate,
 } from "@/components/chess/Extras";
 import { material } from "@/lib/chess-ai";
-import { analyzeMoves, classifySingleMove, type AnalyzedMove } from "@/lib/chess-analysis";
+import {
+  analyzeMoves,
+  classifySingleMove,
+  type AnalyzedMove,
+  type GameAnalysis,
+} from "@/lib/chess-analysis";
 
 const fenKey = (fen: string) => fen.split(" ").slice(0, 4).join(" ");
 
@@ -282,11 +287,13 @@ function OnlineGame({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
         const sans = [...trackedRef.current.sans, m.san];
         trackedRef.current = { fen: row.fen, sans: sans };
         setMoveSans(sans);
-        const classified = classifySingleMove(prevFen, m.san, ply, prevCplRef.current);
-        if (classified) {
-          prevCplRef.current = classified.cpl;
-          setLiveMoves((prev) => [...prev, classified]);
-        }
+        setTimeout(() => {
+          const classified = classifySingleMove(prevFen, m.san, ply, prevCplRef.current);
+          if (classified) {
+            prevCplRef.current = classified.cpl;
+            setLiveMoves((prev) => [...prev, classified]);
+          }
+        }, 0);
         return;
       }
       g.undo();
@@ -296,7 +303,15 @@ function OnlineGame({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
 
   const game = useMemo(() => new Chess(row?.fen), [row?.fen]);
   const over = game.isGameOver();
-  const analysis = useMemo(() => (over ? analyzeMoves(moveSans) : null), [over, moveSans]);
+  const [analysis, setAnalysis] = useState<GameAnalysis | null>(null);
+  useEffect(() => {
+    if (!over) {
+      setAnalysis(null);
+      return;
+    }
+    const id = setTimeout(() => setAnalysis(analyzeMoves(moveSans)), 50);
+    return () => clearTimeout(id);
+  }, [over, moveSans]);
 
   if (missing)
     return (
@@ -449,6 +464,11 @@ function OnlineGame({ seat, onLeave }: { seat: Seat; onLeave: () => void }) {
         <Panel side={seat.color} />
       </div>
       {!over && <LiveMoveList t={t} moves={liveMoves} />}
+      {over && !analysis && moveSans.length > 0 && (
+        <div className="w-full max-w-[600px] rounded-2xl border-2 border-border bg-card p-4 text-center font-display font-bold text-muted-foreground animate-pulse">
+          📊 {t("Analyzing game…")}
+        </div>
+      )}
       {analysis && analysis.moves.length > 0 && (
         <GameAnalysisPanel t={t} analysis={analysis} whiteName={whiteName} blackName={blackName} />
       )}

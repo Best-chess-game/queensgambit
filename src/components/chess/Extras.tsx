@@ -310,8 +310,16 @@ export function LiveMoveList({ t, moves }: { t: T; moves: AnalyzedMove[] }) {
   if (moves.length === 0) return null;
   const rows: { n: number; white?: AnalyzedMove; black?: AnalyzedMove }[] = [];
   moves.forEach((m, i) => {
-    if (m.color === "w") rows.push({ n: Math.floor(i / 2) + 1, white: m });
-    else rows[rows.length - 1]!.black = m;
+    if (m.color === "w" || rows.length === 0) {
+      const row: { n: number; white?: AnalyzedMove; black?: AnalyzedMove } = {
+        n: Math.floor(i / 2) + 1,
+      };
+      if (m.color === "w") row.white = m;
+      else row.black = m;
+      rows.push(row);
+    } else {
+      rows[rows.length - 1]!.black = m;
+    }
   });
   return (
     <div className="w-full max-w-[600px] rounded-2xl border-2 border-border bg-card p-3">
